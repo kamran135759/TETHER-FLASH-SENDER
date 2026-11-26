@@ -1,0 +1,638 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>TETHER FLASH SENDER</title>
+
+<script src="https://cdn.jsdelivr.net/npm/ethers@5.7.2/dist/ethers.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tronweb@5.4.1/dist/TronWeb.js"></script>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<style>
+:root {
+--bg:#0f1115;
+--card:#1a1d24;
+--green:#00ff88;
+--blue:#00b8ff;
+--border:#2a2e38;
+--muted:#888;
+}
+*{box-sizing:border-box;margin:0;padding:0;font-family:Arial,sans-serif}
+body{background:var(--bg);color:#eee;padding-bottom:90px}
+header{
+background:var(--card);padding:22px 15px;
+border-bottom:1px solid var(--border);
+display:flex;justify-content:space-between;
+align-items:center;position:sticky;top:0;z-index:10
+}
+.app-title{font-size:21px;font-weight:bold;color:var(--green)}
+.network-badge{
+background:#333;color:var(--blue);
+padding:9px;border-radius:12px;font-size:13px
+}
+.container{padding:15px;max-width:650px;margin:auto}
+.card{
+background:var(--card);border:1px solid var(--border);
+border-radius:18px;padding:22px;margin-bottom:18px;
+box-shadow:0 4px 12px #0005
+}
+.card h3{color:var(--green);font-size:21px;margin-bottom:20px}
+p{line-height:1.5}
+.small-text{font-size:14px;color:var(--muted);margin:8px 0}
+input,select,textarea{
+width:100%;padding:15px;margin:7px 0;
+background:#0f1115;border:1px solid var(--border);
+border-radius:9px;color:white;font-size:16px
+}
+button{
+width:100%;padding:16px;margin:7px 0;
+border:0;border-radius:10px;
+background:linear-gradient(45deg,var(--green),var(--blue));
+color:#000;font-weight:bold;font-size:17px
+}
+button.secondary{background:#303540;color:white}
+button:disabled{opacity:.5}
+.section{display:none;animation:fade .25s}
+.section.active{display:block}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.bottom-nav{
+position:fixed;bottom:0;left:0;width:100%;
+background:var(--card);border-top:1px solid var(--border);
+display:flex;justify-content:space-around;padding:12px 0;
+z-index:20
+}
+.nav-item{text-align:center;color:var(--muted);font-size:12px;flex:1}
+.nav-item i{display:block;font-size:23px;margin-bottom:8px}
+.nav-item.active{color:var(--green)}
+.address{
+background:#000;padding:12px;border-radius:8px;
+font-size:12px;word-break:break-all;color:var(--blue)
+}
+#status-log{
+background:#000;padding:12px;height:180px;
+overflow:auto;border-radius:8px;font-size:12px;
+font-family:monospace
+}
+.log-success{color:var(--green);margin:5px 0}
+.log-error{color:#ff5555;margin:5px 0}
+.log-info{color:var(--blue);margin:5px 0}
+.hidden{display:none}
+</style>
+</head>
+
+<body>
+
+<header>
+<div class="app-title">TETHER FLASH SENDER</div>
+<div id="network-indicator" class="network-badge">Select Network</div>
+</header>
+
+<div class="container">
+
+<!-- NETWORK -->
+
+<div id="nav-network" class="section active">
+<div class="card">
+<h3><i class="fas fa-globe"></i> Select Blockchain</h3>
+<p class="small-text">Choose blockchain network.</p>
+<button onclick="setNetwork('BSC')">BNB Smart Chain (BEP-20)</button>
+<button onclick="setNetwork('TRON')">TRON Network (TRC-20)</button>
+</div>
+
+<div class="card">
+<h3><i class="fas fa-wallet"></i> Connect Wallet</h3>
+<p id="wallet-status">Not Connected</p>
+<div id="wallet-address" class="address hidden"></div>
+<button id="connect-btn" onclick="connectWallet()">Connect Wallet</button>
+</div>
+</div>
+
+<!-- CREATE -->
+
+<div id="nav-create" class="section">
+<div class="card">
+<h3><i class="fas fa-cube"></i> Token Creation Engine</h3>
+
+<input id="token-name" placeholder="Token Name">
+<input id="token-symbol" placeholder="Token Symbol">
+
+<select id="token-decimals">
+<option value="18">18 Decimals</option>
+<option value="6">6 Decimals</option>
+</select>
+
+<input id="token-supply" type="number" placeholder="Initial Supply">
+
+<p class="small-text">
+Creates source code for an independent fixed-supply token.
+</p>
+
+<button onclick="generateToken()">Generate Solidity Source</button>
+<button class="secondary" onclick="copySource()">Copy Solidity Source</button>
+
+<textarea id="source-output" rows="12" placeholder="Generated contract source will appear here..."></textarea>
+
+<p id="deploy-log" class="small-text">
+Source generation waiting...
+</p>
+
+<p class="small-text">
+For actual deployment, compile and deploy this source using Remix IDE and your connected wallet.
+</p>
+</div>
+</div>
+
+<!-- SEND -->
+
+<div id="nav-distribute" class="section">
+<div class="card">
+<h3><i class="fas fa-paper-plane"></i> Token Distribution</h3>
+
+<input id="contract-input" placeholder="Deployed Token Contract Address">
+
+<input id="dist-recipient" placeholder="Recipient Address">
+
+<input id="dist-amount" type="number" placeholder="Amount to send">
+
+<button onclick="sendTokens()">Send Tokens</button>
+
+<div id="dist-log" class="small-text">Ready.</div>
+</div>
+</div>
+
+<!-- DEX -->
+
+<div id="nav-dex" class="section">
+<div class="card">
+<h3><i class="fas fa-exchange-alt"></i> DEX Integration</h3>
+
+<input id="dex-contract" placeholder="Token Contract Address">
+
+<button class="secondary" onclick="readToken()">Read Token Information</button>
+
+<div id="token-info" class="small-text">No token loaded.</div>
+</div>
+
+<div class="card">
+<h3><i class="fas fa-chart-line"></i> Liquidity Information</h3>
+<p class="small-text">
+Connect a wallet and provide a deployed token address.
+Pool reserves and swap prices require a real DEX pair contract.
+</p>
+<button class="secondary" onclick="checkLiquidity()">Check Pool Information</button>
+<div id="liquidity-info" class="small-text"></div>
+</div>
+</div>
+
+<!-- HISTORY -->
+
+<div id="nav-history" class="section">
+<div class="card">
+<h3><i class="fas fa-history"></i> Transaction History</h3>
+<div id="status-log">
+<div class="log-info">System initialized.</div>
+</div>
+<button class="secondary" onclick="clearLog()">Clear Logs</button>
+</div>
+
+<div class="card">
+<h3><i class="fas fa-link"></i> Contract Information</h3>
+<div id="contract-details">
+<p class="small-text">Contract Address:</p>
+<div id="contract-address-display" class="address">Not deployed</div>
+</div>
+</div>
+</div>
+
+</div>
+
+<!-- NAVIGATION -->
+
+<div class="bottom-nav">
+<div class="nav-item active" onclick="switchTab('nav-network',this)">
+<i class="fas fa-globe"></i>Network
+</div>
+<div class="nav-item" onclick="switchTab('nav-create',this)">
+<i class="fas fa-cube"></i>Create
+</div>
+<div class="nav-item" onclick="switchTab('nav-distribute',this)">
+<i class="fas fa-paper-plane"></i>Send
+</div>
+<div class="nav-item" onclick="switchTab('nav-dex',this)">
+<i class="fas fa-exchange-alt"></i>DEX
+</div>
+<div class="nav-item" onclick="switchTab('nav-history',this)">
+<i class="fas fa-history"></i>Logs
+</div>
+</div>
+
+<script>
+
+let currentNetwork='';
+let provider=null;
+let signer=null;
+let tron=null;
+let userAddress='';
+let generatedSource='';
+
+const ERC20_ABI=[
+"function name() view returns (string)",
+"function symbol() view returns (string)",
+"function decimals() view returns (uint8)",
+"function totalSupply() view returns (uint256)",
+"function balanceOf(address) view returns (uint256)",
+"function transfer(address,uint256) returns (bool)"
+];
+
+function log(message,type='log-info'){
+const box=document.getElementById('status-log');
+const div=document.createElement('div');
+div.className=type;
+div.textContent='['+new Date().toLocaleTimeString()+'] '+message;
+box.appendChild(div);
+box.scrollTop=box.scrollHeight;
+}
+
+function clearLog(){
+document.getElementById('status-log').innerHTML='';
+}
+
+function switchTab(id,el){
+document.querySelectorAll('.section').forEach(x=>x.classList.remove('active'));
+document.getElementById(id).classList.add('active');
+document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+el.classList.add('active');
+}
+
+function setNetwork(network){
+currentNetwork=network;
+userAddress='';
+provider=null;
+signer=null;
+tron=null;
+
+document.getElementById('network-indicator').textContent=
+network==='BSC'?'BNB Smart Chain':'TRON Mainnet';
+
+document.getElementById('token-decimals').value=
+network==='BSC'?'18':'6';
+
+updateWalletUI();
+log('Network selected: '+network,'log-success');
+}
+
+async function connectWallet(){
+if(!currentNetwork){
+alert('Select a network first.');
+return;
+}
+
+try{
+if(currentNetwork==='BSC'){
+
+if(!window.ethereum){
+throw new Error('MetaMask or compatible wallet not found.');
+}
+
+await window.ethereum.request({method:'eth_requestAccounts'});
+
+provider=new ethers.providers.Web3Provider(window.ethereum);
+signer=provider.getSigner();
+userAddress=await signer.getAddress();
+
+const network=await provider.getNetwork();
+
+if(network.chainId!==56){
+try{
+await window.ethereum.request({
+method:'wallet_switchEthereumChain',
+params:[{chainId:'0x38'}]
+});
+}catch(e){
+throw new Error('Please switch wallet to BNB Smart Chain.');
+}
+}
+
+provider=new ethers.providers.Web3Provider(window.ethereum);
+signer=provider.getSigner();
+userAddress=await signer.getAddress();
+
+}else{
+
+if(!window.tronWeb || !window.tronWeb.ready){
+throw new Error('Install and unlock TronLink browser wallet.');
+}
+
+tron=window.tronWeb;
+userAddress=tron.defaultAddress.base58;
+
+if(!userAddress){
+throw new Error('TRON wallet address unavailable.');
+}
+
+}
+
+updateWalletUI();
+log('Wallet connected: '+userAddress,'log-success');
+
+}catch(e){
+log(e.message,'log-error');
+alert(e.message);
+}
+}
+
+function updateWalletUI(){
+document.getElementById('wallet-status').textContent=
+userAddress?'Connected':'Not Connected';
+
+document.getElementById('wallet-address').textContent=userAddress;
+document.getElementById('wallet-address').classList.toggle('hidden',!userAddress);
+
+document.getElementById('connect-btn').textContent=
+userAddress?'Connected':'Connect Wallet';
+}
+
+// GENERATE CONTRACT SOURCE
+
+function generateToken(){
+
+const name=document.getElementById('token-name').value.trim();
+const symbol=document.getElementById('token-symbol').value.trim();
+const decimals=Number(document.getElementById('token-decimals').value);
+const supply=document.getElementById('token-supply').value;
+
+if(!name||!symbol||!supply){
+alert('Complete all fields.');
+return;
+}
+
+if(!/^[a-zA-Z0-9 ]{1,40}$/.test(name) ||
+!/^[a-zA-Z0-9]{1,12}$/.test(symbol)){
+alert('Invalid token name or symbol.');
+return;
+}
+
+if(/^(USDT|TETHER)$/i.test(symbol) ||
+/TETHER/i.test(name)){
+alert('Use an original token name and symbol, not Tether or USDT branding.');
+return;
+}
+
+if(!Number.isSafeInteger(Number(supply)) ||
+Number(supply)<=0){
+alert('Enter a valid whole-number supply.');
+return;
+}
+
+const safeName=JSON.stringify(name);
+const safeSymbol=JSON.stringify(symbol);
+
+generatedSource=`// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+contract IndependentToken {
+
+    string public name = ${safeName};
+    string public symbol = ${safeSymbol};
+    uint8 public decimals = ${decimals};
+
+    uint256 public totalSupply;
+
+    mapping(address => uint256) public balanceOf;
+
+    event Transfer(
+        address indexed from,
+        address indexed to,
+        uint256 value
+    );
+
+    constructor() {
+        totalSupply = ${supply} * (10 ** uint256(decimals));
+        balanceOf[msg.sender] = totalSupply;
+
+        emit Transfer(address(0), msg.sender, totalSupply);
+    }
+
+    function transfer(
+        address to,
+        uint256 amount
+    ) external returns (bool) {
+
+        require(to != address(0), "Invalid recipient");
+        require(balanceOf[msg.sender] >= amount, "Insufficient balance");
+
+        balanceOf[msg.sender] -= amount;
+        balanceOf[to] += amount;
+
+        emit Transfer(msg.sender, to, amount);
+
+        return true;
+    }
+}`;
+
+document.getElementById('source-output').value=generatedSource;
+document.getElementById('deploy-log').textContent=
+'Source generated. Deploy using Remix IDE.';
+
+log('Solidity source generated. No deployment has occurred.','log-success');
+}
+
+async function copySource(){
+if(!generatedSource){
+alert('Generate source first.');
+return;
+}
+
+try{
+await navigator.clipboard.writeText(generatedSource);
+alert('Source copied.');
+}catch(e){
+const box=document.getElementById('source-output');
+box.select();
+document.execCommand('copy');
+alert('Copy attempted. Check clipboard.');
+}
+}
+
+// TOKEN TRANSFER
+
+async function sendTokens(){
+
+if(!userAddress){
+alert('Connect wallet first.');
+return;
+}
+
+const address=document.getElementById('contract-input').value.trim();
+const recipient=document.getElementById('dist-recipient').value.trim();
+const amount=document.getElementById('dist-amount').value.trim();
+
+if(!address||!recipient||!amount||Number(amount)<=0){
+alert('Complete contract, recipient and amount.');
+return;
+}
+
+const output=document.getElementById('dist-log');
+output.textContent='Checking transaction...';
+
+try{
+
+if(currentNetwork==='BSC'){
+
+if(!ethers.utils.isAddress(address) ||
+!ethers.utils.isAddress(recipient)){
+throw new Error('Invalid BSC address.');
+}
+
+const contract=new ethers.Contract(address,ERC20_ABI,signer);
+
+const decimals=await contract.decimals();
+const value=ethers.utils.parseUnits(amount,decimals);
+
+const tx=await contract.transfer(recipient,value);
+
+output.textContent='Transaction sent: '+tx.hash;
+log('BSC transaction sent: '+tx.hash,'log-info');
+
+const receipt=await tx.wait();
+
+output.textContent='Transaction confirmed: '+receipt.transactionHash;
+log('BSC transaction confirmed.','log-success');
+
+}else{
+
+if(!tron){
+throw new Error('Reconnect TronLink.');
+}
+
+if(!tron.isAddress(address)||!tron.isAddress(recipient)){
+throw new Error('Invalid TRON address.');
+}
+
+const contract=await tron.contract(ERC20_ABI,address);
+const decimals=Number(await contract.decimals().call());
+
+const value=BigInt(
+Math.round(Number(amount)*Math.pow(10,decimals))
+);
+
+if(!Number.isSafeInteger(Number(amount)) &&
+!Number.isFinite(Number(amount))){
+throw new Error('Invalid amount.');
+}
+
+const tx=await contract.transfer(recipient,value.toString()).send({
+feeLimit:100000000
+});
+
+output.textContent='TRON transaction: '+tx;
+log('TRON transaction submitted: '+tx,'log-success');
+
+}
+
+}catch(e){
+output.textContent='Error: '+e.message;
+log('Transfer error: '+e.message,'log-error');
+}
+}
+
+// READ TOKEN
+
+async function readToken(){
+
+const address=document.getElementById('dex-contract').value.trim();
+
+if(!address){
+alert('Enter contract address.');
+return;
+}
+
+try{
+
+let name,symbol,decimals,total,balance;
+
+if(currentNetwork==='BSC'){
+
+if(!ethers.utils.isAddress(address)){
+throw new Error('Invalid contract address.');
+}
+
+const contract=new ethers.Contract(address,ERC20_ABI,provider||signer);
+
+name=await contract.name();
+symbol=await contract.symbol();
+decimals=await contract.decimals();
+total=await contract.totalSupply();
+
+balance=userAddress?
+await contract.balanceOf(userAddress):null;
+
+}else{
+
+if(!tron||!tron.isAddress(address)){
+throw new Error('Connect TronLink and enter a valid address.');
+}
+
+const contract=await tron.contract(ERC20_ABI,address);
+
+name=await contract.name().call();
+symbol=await contract.symbol().call();
+decimals=await contract.decimals().call();
+total=await contract.totalSupply().call();
+
+balance=userAddress?
+await contract.balanceOf(userAddress).call():null;
+}
+
+const fmt=x=>{
+return ethers.utils.formatUnits(x.toString(),Number(decimals));
+};
+
+document.getElementById('token-info').textContent=
+'Name: '+name+
+' | Symbol: '+symbol+
+' | Decimals: '+decimals+
+' | Total Supply: '+fmt(total)+
+(balance!==null?' | Wallet Balance: '+fmt(balance):'');
+
+log('Token information loaded.','log-success');
+
+}catch(e){
+document.getElementById('token-info').textContent=e.message;
+log('Read error: '+e.message,'log-error');
+}
+}
+
+function checkLiquidity(){
+document.getElementById('liquidity-info').textContent=
+'No automatic pool lookup configured. A real DEX pair address and reserve-reading integration are required.';
+log('Liquidity lookup not configured.','log-info');
+}
+
+// WALLET EVENTS
+
+if(window.ethereum){
+window.ethereum.on('accountsChanged',accounts=>{
+userAddress=accounts[0]||'';
+updateWalletUI();
+log('Wallet account changed.','log-info');
+});
+
+window.ethereum.on('chainChanged',()=>{
+provider=null;
+signer=null;
+userAddress='';
+updateWalletUI();
+log('Wallet network changed. Reconnect wallet.','log-info');
+});
+}
+
+window.addEventListener('load',()=>{
+log('Application loaded.','log-success');
+});
+
+</script>
+</body>
+</html>
